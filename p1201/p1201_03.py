@@ -96,7 +96,7 @@ CACHE_POLICY_LINE = (
 CACHE_REFERENCE = '\n'.join(
     f'공통설계기준 : {index:02d}:{CACHE_POLICY_LINE}' for index in range(1,26))
 
-DEVELOPER_GUIDE = '''
+DEVELOPER_GUIDE = f'''
     당신은 학교 수업 설계 전문가입니다.
     반드시 LessonPlan 스키마를 따르고 정확히 두 개의 활동을 작성합니다.
     각 활동은 5분 이상 30분 이하이며, 전체 활동 시간은 가능하면 45분 이내로 구성합니다.
@@ -105,7 +105,7 @@ DEVELOPER_GUIDE = '''
     {CACHE_REFERENCE}
     '''.strip()
 
-CACHE_KEY = 'lesson_planner_v1'  #임의로 지정 / 관련 요청들이 캐시 그룹으로 사용됨.
+CACHE_KEY = 'lesson-planner-v1'  #임의로 지정 / 관련 요청들이 캐시 그룹으로 사용됨.
 
 
 #--------------------------------------------------------------------
@@ -122,7 +122,7 @@ def build_cashed_input(user_request:str) -> list[dict[str,object]]:
                     'type':'input_text',
                     'text' : DEVELOPER_GUIDE,
                     # 명시적 지시자로 캐시 접두사를 지정하겠다고 선언
-                    'prompt_cache_breakpoint':{'mode':'explicit'},
+                    #'prompt_cache_breakpoint':{'mode':'explicit'},
                 }
             ],
         },
