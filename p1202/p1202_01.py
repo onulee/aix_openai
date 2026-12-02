@@ -10,6 +10,7 @@ import base64
 from urllib.parse import urlparse
 
 # 1. 파일 불러오기
+LAB_DIR = Path(__file__).resolve().parent
 load_dotenv()
 api_key = os.getenv('open_ai_key')
 
@@ -109,7 +110,7 @@ def analyze_image(image_source:str,effort:str,detail:str) -> tuple[str,float,int
 
 
 #----------------------------------------------------------
-# 입력된 url 체크
+# 입력정보 : url 체크
 def validate_web_url(image_url:str) -> str:
     cleaned_url = image_url.strip()    # 공백제거
     if any(charactor.isspace() for charactor in cleaned_url): # 공백확인
@@ -117,6 +118,109 @@ def validate_web_url(image_url:str) -> str:
 
     parsed = urlparse(cleaned_url)  # urlparse : url 파싱하는 함수
 
+    if parsed.scheme not in {'http','https'} or not parsed.netloc:
+        raise ValueError('http,https로 시작하는 URL주소를 입력하세요.')
+
+    return cleaned_url
+
+#---------------------------------------------------
+# 입력정보 : 로컬이미지 경로 체크
+def resolve_local_path(raw_path:str) -> Path:
+    cleaned_path = raw_path.strip().strip("")
+
+    candidate = Path(cleaned_path).expanduser() # 실제 경로로 변환
+    if not candidate.is_absolute(): # 절대경로인지 확인
+        candidate = LAB_DIR / candidate
+    return candidate.resolve()  # 절대경로로 변환해서 return
+
+#-----------------------------------------------------------
+# 이미지 파일 형식 체크
+def detect_image_mime(image_bytes):
+    # 파일 확장자가 제대로 되어 있는지 확인 jpg,png.webp 3가지
+    # endwith('.jpg') -> .png
+    if image_bytes.startswith(b"\xff\xd8\xff"):  # jpg:byte코드 시작
+        return 'image/jpg'
+    if image_bytes.startwith(b"\x89PNG\r\n\x1a\n"): # png
+        return 'image/png'
+    if (
+        len(image_bytes) >=12
+        and image_bytes.startwith(b"RIFF")
+        and image_bytes[8:12] == b"WEBP"
+    ):
+        return 'image/webp'
+
+    raise ValueError ('실제 형식이 jpg,png,webp가 아닙니다. 제대로 된 이미지를 등록해 주세요.')
+
+#------------------------------------------------------------------
+# Base64 파일변환 / open ai로 전달할 data변환해야 함.
+def to_data_url(image_path:Path) -> str:
+    image_size = image_path.stat().st_size   # 파일용량확인
+    if image_size == 0:
+        raise ValueError('빈 이미지 입니다.')
+    if image_size > max_image_bytes:         # 10MB
+        raise ValueError('최대 이미지 크기는 10MB입니다.')
+
+    # 이미지 파일 바이너리 데이터 읽음
+    image_byte = image_path.read_bytes()
+    # 이미지 형식이 맞는지 확인 - jpg,png,webp
+    mime_type = detect_image_mime(image_byte)
+    # base64 인코딩
+    encoded = base64.b64encode(image_byte).decode('ascii')
+
+    # data:image/png;base64,didfaldfiejldfladfadf....
+    return f'data:{mime_type};base64,{encoded}'
+
+#---------------------------------------------------------
+# 프로그램 시작
+def main() -> None:
+    try:
+        mode = input('입력방식을 선택하세요.(url/file): ').strip().lower()
+        effort = input(
+            '추론수정을 선택하세요.(low/medium/high, 기본 medium): ').strip().lower()
+        detail = input(
+            '세부수준을 선택하세요.(auto/low/high/original, 기본 high): ').strip().lower()
+        effort = effort or 'medium'
+        detail = detail or 'high'
+
+        # 이미지 링크 입력 / url 또는 file
+        if mode == 'url':
+            # http,https인지 확인, location 포함되어 있는지 확인
+            image_source = validate_web_url(input('이미지 url입력 : '))
+        elif mode == 'file':
+            # 상대경로이면 절대경로로 변경, jpg,png,webp인지 체크
+            image_path = resolve_local_path(input('로컬 이미지 경로입력 : '))
+            # base64 변경
+            image_source = to_data_url(image_path)
+        else:
+            raise ValueError('입력방식은 url 또는 file 만 가능합니다.')    
+
+        # 모델 전달 - openai 데이터 전달 / 분석결과,경과시간,사용토큰수
+        result,elapsed,reasoning_tokens = analyze_image(
+            image_source = image_source,
+            effort = effort,
+            detail = detail,
+        )
+
+        # 출력부분 
+        print()
+        print('[ 분석결과 ]')
+        print(result)
+        print('[ 추론수준 ]')
+        print(effort)
+        print('[ 이미지 세부수준 ]')
+        print(detail)
+        print('[ 소요시간 ]')
+        print(f'{elapsed:.2f} 초')
+        print('[ 추론토큰 ]')
+        print(reasoning_tokens)
+
+    except Exception as e:
+        print(f'에러코드 : {e}')
+
+# 현재파일에서 시작하면 처음으로 main() 함수를 바로 시작해 줌.
+# 실행한 위치의 이름이 __main__이면 main() 실행함.
+if __name__ == '__main__':
+    main()
 
 
 
